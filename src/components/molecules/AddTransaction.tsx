@@ -22,6 +22,7 @@ import {
   getCachedDescriptions,
   setCachedDescriptions,
   mergeDescriptions,
+  withTimeout,
 } from '@/utils/offlineStorage'
 
 interface Category {
@@ -94,10 +95,13 @@ export const AddTransaction = ({ onClose, editData }: AddTransactionProps) => {
 
         // 2. Если есть интернет, обновляем данные и кэш
         if (navigator.onLine) {
-          const { data: catData, error: catError } = await supabase
-            .from('categories')
-            .select('id, name, type')
-            .order('name')
+          const { data: catData, error: catError } = await withTimeout(
+            supabase
+              .from('categories')
+              .select('id, name, type')
+              .order('name'),
+            5000
+          )
 
           if (!catError && catData) {
             setCategories(catData)
