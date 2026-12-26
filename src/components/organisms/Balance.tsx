@@ -42,6 +42,7 @@ export const Balance = () => {
 
   // 👇 ФУНКЦИЯ РАСЧЕТА БАЛАНСА (вынесена отдельно, чтобы вызывать из разных мест)
   const calculateBalance = useCallback(async () => {
+    setIsLoading(true)
     const startDate = formatDateForQuery(dateRange.from, false)
     const endDate = formatDateForQuery(dateRange.to, true)
 
@@ -51,6 +52,7 @@ export const Balance = () => {
     let serverIncome = 0
     let serverExpense = 0
 
+    let loadedFromServer = false
     if (navigator.onLine) {
       try {
         let query = supabase.from('transactions').select('amount, type, date')
@@ -63,6 +65,7 @@ export const Balance = () => {
         if (fetchError) throw fetchError
 
         if (data) {
+          loadedFromServer = true
           // Собираем даты серверных транзакций, чтобы исключить дублирование с pending
           const serverDates = new Set(
             (data as TransactionRow[]).map(tx => tx.date)
@@ -97,10 +100,14 @@ export const Balance = () => {
       }
     }
 
-    // 3. Если нет интернета — считаем баланс из кэша + pending
-    if (!navigator.onLine) {
+    // При отсутствии сети или ошибке сервера используем локальный снимок.
+    if (!loadedFromServer) {
       const cachedTxs = getCachedTransactions()
-      const allTxs = [...pendingTxs, ...cachedTxs]
+      const pendingIds = new Set(pendingTxs.map(tx => tx.tempId || tx.id))
+      const allTxs = [
+        ...pendingTxs,
+        ...cachedTxs.filter(tx => !pendingIds.has(tx.id)),
+      ]
 
       let income = 0
       let expense = 0
